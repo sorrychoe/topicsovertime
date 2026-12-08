@@ -20,19 +20,10 @@ Documentation: <https://sorrychoe.github.io/topicsovertime/>
 
 ## Installation
 
-Install the released version from CRAN:
-
-``` r
-
-install.packages("topicsovertime")
-```
-
-Or the development version from GitHub:
-
 ``` r
 
 # install.packages("remotes")
-remotes::install_github("sorrychoe/topicsovertime@develop")
+remotes::install_github("sorrychoe/topicsovertime")
 ```
 
 ## Usage
