@@ -8,7 +8,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/sorrychoe/topicsovertime/blob/v0.1.0/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/sorrychoe/topicsovertime/blob/release/DESCRIPTION)
 
 Choe J (2026). *topicsovertime: Topics over Time: A Continuous-Time
 Topic Model*. R package version 0.1.0,
