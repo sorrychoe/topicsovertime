@@ -1,5 +1,11 @@
 # topicsovertime <a href="https://sorrychoe.github.io/topicsovertime/"><img src="man/figures/logo.png" align="right" height="139" alt="topicsovertime website" /></a>
 
+<!-- badges: start -->
+[![CRAN status](https://www.r-pkg.org/badges/version/topicsovertime)](https://CRAN.R-project.org/package=topicsovertime)
+[![CRAN downloads](https://cranlogs.r-pkg.org/badges/grand-total/topicsovertime)](https://CRAN.R-project.org/package=topicsovertime)
+[![R-CMD-check](https://github.com/sorrychoe/topicsovertime/actions/workflows/R-CMD-Check.yaml/badge.svg)](https://github.com/sorrychoe/topicsovertime/actions/workflows/R-CMD-Check.yaml)
+<!-- badges: end -->
+
 An R implementation of the **Topics over Time (TOT)** model of
 [Wang and McCallum (2006)](https://doi.org/10.1145/1150402.1150450).
 
@@ -20,9 +26,17 @@ Documentation: <https://sorrychoe.github.io/topicsovertime/>
 
 ## Installation
 
+Install the released version from CRAN:
+
+```r
+install.packages("topicsovertime")
+```
+
+Or the development version from GitHub:
+
 ```r
 # install.packages("remotes")
-remotes::install_github("sorrychoe/topicsovertime")
+remotes::install_github("sorrychoe/topicsovertime@develop")
 ```
 
 ## Usage
