@@ -16,6 +16,7 @@ tot(
   thin = 10L,
   loglik_every = 10L,
   min_shape = 1,
+  optimize_hyper = FALSE,
   verbose = FALSE
 )
 }
@@ -29,10 +30,12 @@ tot(
 
 \item{k}{Number of topics.}
 
-\item{alpha}{Symmetric Dirichlet prior on document-topic proportions.
-Default \code{50 / k}, as in the paper.}
+\item{alpha}{Dirichlet prior on document-topic proportions: one number
+(symmetric) or one per topic. Default \code{50 / k}, as in the paper. With
+\code{optimize_hyper = TRUE} this is the starting value.}
 
-\item{beta}{Symmetric Dirichlet prior on topic-word distributions.}
+\item{beta}{Symmetric Dirichlet prior on topic-word distributions. With
+\code{optimize_hyper = TRUE} this is the starting value.}
 
 \item{n_iter}{Number of Gibbs sweeps.}
 
@@ -55,6 +58,16 @@ the sampled values.}
 allows bell-shaped and monotone time profiles; values below 1 also allow
 U-shaped profiles (common early and late) at the risk of topics locking
 onto the first and last documents.}
+
+\item{optimize_hyper}{Re-estimate \code{alpha} (one value per topic) and \code{beta}
+from the data every 10 sweeps by Minka's fixed-point iteration (a
+Gibbs-EM scheme, as in MALLET), instead of keeping them fixed. When
+\code{burn_in} is set, re-estimation stops at \code{burn_in} so the averaged sweeps
+share one set of values. The estimates are returned in \code{alpha} and \code{beta}.
+With \code{time_weight = 1} and long documents the time likelihood tends to
+put all tokens of a document in one topic, which drives the estimated
+\code{alpha} towards 0; use a smaller \code{time_weight} or \code{"inverse_length"}
+when estimating the priors.}
 
 \item{verbose}{Print progress every 50 iterations.}
 }

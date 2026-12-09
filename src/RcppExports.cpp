@@ -11,8 +11,8 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // tot_gibbs_cpp
-List tot_gibbs_cpp(IntegerVector words, IntegerVector doc_ptr, NumericVector time, NumericVector weight, int K, int V, double alpha, double beta, int n_iter, int burn_in, int thin, int loglik_every, double min_shape, bool verbose);
-RcppExport SEXP _topicsovertime_tot_gibbs_cpp(SEXP wordsSEXP, SEXP doc_ptrSEXP, SEXP timeSEXP, SEXP weightSEXP, SEXP KSEXP, SEXP VSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP n_iterSEXP, SEXP burn_inSEXP, SEXP thinSEXP, SEXP loglik_everySEXP, SEXP min_shapeSEXP, SEXP verboseSEXP) {
+List tot_gibbs_cpp(IntegerVector words, IntegerVector doc_ptr, NumericVector time, NumericVector weight, int K, int V, NumericVector alpha_init, double beta, int n_iter, int burn_in, int thin, int loglik_every, double min_shape, int optimize_every, bool verbose);
+RcppExport SEXP _topicsovertime_tot_gibbs_cpp(SEXP wordsSEXP, SEXP doc_ptrSEXP, SEXP timeSEXP, SEXP weightSEXP, SEXP KSEXP, SEXP VSEXP, SEXP alpha_initSEXP, SEXP betaSEXP, SEXP n_iterSEXP, SEXP burn_inSEXP, SEXP thinSEXP, SEXP loglik_everySEXP, SEXP min_shapeSEXP, SEXP optimize_everySEXP, SEXP verboseSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -22,20 +22,21 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< NumericVector >::type weight(weightSEXP);
     Rcpp::traits::input_parameter< int >::type K(KSEXP);
     Rcpp::traits::input_parameter< int >::type V(VSEXP);
-    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type alpha_init(alpha_initSEXP);
     Rcpp::traits::input_parameter< double >::type beta(betaSEXP);
     Rcpp::traits::input_parameter< int >::type n_iter(n_iterSEXP);
     Rcpp::traits::input_parameter< int >::type burn_in(burn_inSEXP);
     Rcpp::traits::input_parameter< int >::type thin(thinSEXP);
     Rcpp::traits::input_parameter< int >::type loglik_every(loglik_everySEXP);
     Rcpp::traits::input_parameter< double >::type min_shape(min_shapeSEXP);
+    Rcpp::traits::input_parameter< int >::type optimize_every(optimize_everySEXP);
     Rcpp::traits::input_parameter< bool >::type verbose(verboseSEXP);
-    rcpp_result_gen = Rcpp::wrap(tot_gibbs_cpp(words, doc_ptr, time, weight, K, V, alpha, beta, n_iter, burn_in, thin, loglik_every, min_shape, verbose));
+    rcpp_result_gen = Rcpp::wrap(tot_gibbs_cpp(words, doc_ptr, time, weight, K, V, alpha_init, beta, n_iter, burn_in, thin, loglik_every, min_shape, optimize_every, verbose));
     return rcpp_result_gen;
 END_RCPP
 }
 // tot_foldin_cpp
-IntegerMatrix tot_foldin_cpp(IntegerVector words, IntegerVector doc_ptr, NumericVector time, NumericVector weight, NumericMatrix phi, NumericMatrix psi, double alpha, int n_iter);
+IntegerMatrix tot_foldin_cpp(IntegerVector words, IntegerVector doc_ptr, NumericVector time, NumericVector weight, NumericMatrix phi, NumericMatrix psi, NumericVector alpha, int n_iter);
 RcppExport SEXP _topicsovertime_tot_foldin_cpp(SEXP wordsSEXP, SEXP doc_ptrSEXP, SEXP timeSEXP, SEXP weightSEXP, SEXP phiSEXP, SEXP psiSEXP, SEXP alphaSEXP, SEXP n_iterSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
@@ -46,7 +47,7 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< NumericVector >::type weight(weightSEXP);
     Rcpp::traits::input_parameter< NumericMatrix >::type phi(phiSEXP);
     Rcpp::traits::input_parameter< NumericMatrix >::type psi(psiSEXP);
-    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< int >::type n_iter(n_iterSEXP);
     rcpp_result_gen = Rcpp::wrap(tot_foldin_cpp(words, doc_ptr, time, weight, phi, psi, alpha, n_iter));
     return rcpp_result_gen;
@@ -54,7 +55,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_topicsovertime_tot_gibbs_cpp", (DL_FUNC) &_topicsovertime_tot_gibbs_cpp, 14},
+    {"_topicsovertime_tot_gibbs_cpp", (DL_FUNC) &_topicsovertime_tot_gibbs_cpp, 15},
     {"_topicsovertime_tot_foldin_cpp", (DL_FUNC) &_topicsovertime_tot_foldin_cpp, 8},
     {NULL, NULL, 0}
 };

@@ -25,9 +25,11 @@
 #' @param time Document timestamps, one per row of `x`: numeric, `Date` or
 #'   `POSIXct`.
 #' @param k Number of topics.
-#' @param alpha Symmetric Dirichlet prior on document-topic proportions.
-#'   Default `50 / k`, as in the paper.
-#' @param beta Symmetric Dirichlet prior on topic-word distributions.
+#' @param alpha Dirichlet prior on document-topic proportions: one number
+#'   (symmetric) or one per topic. Default `50 / k`, as in the paper. With
+#'   `optimize_hyper = TRUE` this is the starting value.
+#' @param beta Symmetric Dirichlet prior on topic-word distributions. With
+#'   `optimize_hyper = TRUE` this is the starting value.
 #' @param n_iter Number of Gibbs sweeps.
 #' @param burn_in Number of initial sweeps to discard before averaging.
 #'   `NULL` (default) uses only the last sweep.
@@ -44,6 +46,15 @@
 #'   `"inverse_length"` for `1 / N_d`, the alternative the paper describes,
 #'   which treats each document's timestamp as one observation. The paper
 #'   reports that results are sensitive to this setting.
+#' @param optimize_hyper Re-estimate `alpha` (one value per topic) and `beta`
+#'   from the data every 10 sweeps by Minka's fixed-point iteration (a
+#'   Gibbs-EM scheme, as in MALLET), instead of keeping them fixed. When
+#'   `burn_in` is set, re-estimation stops at `burn_in` so the averaged sweeps
+#'   share one set of values. The estimates are returned in `alpha` and `beta`.
+#'   With `time_weight = 1` and long documents the time likelihood tends to
+#'   put all tokens of a document in one topic, which drives the estimated
+#'   `alpha` towards 0; use a smaller `time_weight` or `"inverse_length"`
+#'   when estimating the priors.
 #' @param verbose Print progress every 50 iterations.
 #'
 #' @return An object of class `"tot"`, a list with
@@ -75,11 +86,16 @@
 #' @export
 tot <- function(x, time, k, alpha = 50 / k, beta = 0.1, n_iter = 500L,
                 time_weight = 1, burn_in = NULL, thin = 10L,
-                loglik_every = 10L, min_shape = 1, verbose = FALSE) {
+                loglik_every = 10L, min_shape = 1, optimize_hyper = FALSE,
+                verbose = FALSE) {
   dtm <- as_triplet(x)
   check_count(k, "k", min = 2)
   check_count(n_iter, "n_iter", min = 1)
-  check_positive(alpha, "alpha")
+  if (!is.numeric(alpha) || !length(alpha) %in% c(1, k) ||
+      any(!is.finite(alpha)) || any(alpha <= 0)) {
+    stop("`alpha` must be one positive number or one per topic.", call. = FALSE)
+  }
+  alpha <- rep_len(as.numeric(alpha), k)
   check_positive(beta, "beta")
   if (is.null(burn_in)) burn_in <- n_iter - 1
   check_count(burn_in, "burn_in", min = 0)
@@ -102,11 +118,13 @@ tot <- function(x, time, k, alpha = 50 / k, beta = 0.1, n_iter = 500L,
   res <- tot_gibbs_cpp(tok$words, tok$doc_ptr, to_unit(tn, tn$value), weight,
                        as.integer(k), dtm$V, alpha, beta, as.integer(n_iter),
                        as.integer(burn_in), as.integer(thin),
-                       as.integer(loglik_every), min_shape, isTRUE(verbose))
+                       as.integer(loglik_every), min_shape,
+                       if (isTRUE(optimize_hyper)) 10L else 0L, isTRUE(verbose))
 
   topics <- paste0("Topic", seq_len(k))
-  ndk <- t(res$ndk)
-  theta <- (ndk + alpha) / (tok$n + k * alpha)
+  alpha <- stats::setNames(res$alpha, topics)
+  beta <- res$beta
+  theta <- doc_topic(t(res$ndk), alpha)
   phi <- (res$nkw + beta) / (res$nk + dtm$V * beta)
   psi <- res$psi
   dimnames(theta) <- list(dtm$docs, topics)
@@ -120,6 +138,7 @@ tot <- function(x, time, k, alpha = 50 / k, beta = 0.1, n_iter = 500L,
          n_iter = as.integer(n_iter), time_weight = time_weight,
          burn_in = as.integer(burn_in), thin = as.integer(thin),
          n_samples = res$n_samples, min_shape = min_shape,
+         optimize_hyper = isTRUE(optimize_hyper),
          loglik = if (length(res$loglik)) {
            data.frame(iteration = res$loglik_iter, loglik = res$loglik)
          },
@@ -136,13 +155,22 @@ print.tot <- function(x, ...) {
       ", vocabulary: ", ncol(x$phi), "\n",
       "  iterations: ", x$n_iter, ", samples averaged: ",
       if (is.null(x$n_samples)) 1 else x$n_samples,
-      ", alpha: ", format(x$alpha),
-      ", beta: ", format(x$beta), ", time_weight: ", format(x$time_weight), "\n",
+      ", alpha: ", if (length(unique(x$alpha)) == 1) format(x$alpha[1])
+                   else paste0(format(mean(x$alpha), digits = 4), " (mean)"),
+      ", beta: ", format(x$beta, digits = 4), ", time_weight: ", format(x$time_weight), "\n",
       "  time range: ", format(rng[1]), " to ", format(rng[2]), "\n", sep = "")
   invisible(x)
 }
 
 # ---- input handling -------------------------------------------------------
+
+# Document-topic proportions from documents x topics counts and alpha (a
+# number or one per topic; models from version 0.1.0 store one number).
+doc_topic <- function(ndk, alpha) {
+  alpha <- rep_len(alpha, ncol(ndk))
+  theta <- sweep(ndk, 2, alpha, "+")
+  theta / rowSums(theta)
+}
 
 # Convert any supported document-term matrix to 0-based triplets.
 as_triplet <- function(x) {

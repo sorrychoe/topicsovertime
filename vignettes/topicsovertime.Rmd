@@ -99,6 +99,52 @@ contribution: `1` is the sampler exactly as in the paper, and
 `"inverse_length"` counts each timestamp once per document. The paper notes
 that results are sensitive to this setting and recommends tuning it.
 
+## Choosing k and time_weight
+
+`tune_tot()` fits the model for every row of a grid of settings on the same
+random split of the documents and scores each fit on the held-out documents:
+perplexity (lower is better), UMass topic coherence (higher is better) and the
+error of the predicted timestamps (lower is better, in the units of the
+timestamps). `search_k()` is the same for a grid over `k` alone.
+
+```{r tune}
+set.seed(3)
+res_k <- search_k(sim$x, sim$time, k = 2:5, n_iter = 100)
+res_k
+plot(res_k)
+
+grid <- expand.grid(k = 3, time_weight = c("inverse_length", "0.3", "1"),
+                    stringsAsFactors = FALSE)
+res_w <- tune_tot(sim$x, sim$time, grid, n_iter = 100)
+res_w
+```
+
+The scores rarely agree on a single best setting. Perplexity tends to keep
+improving as `k` grows, and a larger `time_weight` can lower the timestamp
+error while making topics less coherent. Use the scores to narrow the
+candidates down, then compare `terms()` and `plot()` for the few that remain.
+With `n_folds`, each setting is cross-validated and the plot shows one
+standard error around each score; without it, the scores come from one random
+split and small differences may not survive another seed.
+
+```{r cv}
+set.seed(3)
+plot(search_k(sim$x, sim$time, k = 2:5, n_iter = 100, n_folds = 3))
+```
+
+Instead of fixing `alpha` and `beta`, `optimize_hyper = TRUE` estimates them
+during sampling, with one `alpha` per topic. Long documents with
+`time_weight = 1` push each document into a single topic and drive `alpha`
+towards 0, so estimate the priors with a smaller `time_weight`:
+
+```{r hyper}
+set.seed(1)
+fit_opt <- tot(sim$x, sim$time, k = 3, n_iter = 200,
+               time_weight = "inverse_length", optimize_hyper = TRUE)
+fit_opt$alpha
+fit_opt$beta
+```
+
 ## Reference
 
 Wang, X. and McCallum, A. (2006). Topics over time: a non-Markov

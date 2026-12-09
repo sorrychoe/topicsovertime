@@ -19,6 +19,10 @@ reference:
 - subtitle: model fitting
   contents:
   - tot
+- subtitle: tuning
+  contents:
+  - tune_tot
+  - plot.tot_tune
 - subtitle: post-estimation
   contents:
   - terms.tot
