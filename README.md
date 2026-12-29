@@ -76,6 +76,7 @@ synthetic corpus from known topics and time distributions.
 | Function | Description |
 |---|---|
 | `tot()` | Fit the model by collapsed Gibbs sampling |
+| `tune_tot()`, `search_k()` | Compare `k`, `time_weight` and other settings on held-out documents |
 | `terms()` | Top words per topic, ranked by probability, FREX or lift |
 | `top_docs()` | Documents with the highest share of each topic |
 | `topic_time()` | Topic proportions at given times, `P(z \| t) ∝ p(t \| ψ_z) P(z)` |
@@ -109,8 +110,28 @@ and has to be tuned.
 | `"inverse_length"` | `1 / N_d`, the alternative suggested in the paper: each document's timestamp counts once. Topics are driven mostly by words. |
 | a value in between | A compromise. On ~8,000 Korean news articles (about 200 tokens each), `0.3` gave coherent topics while still improving date prediction. |
 
-Inspect `terms()` and `plot()` under a few values, and, if timestamps matter
-for your question, check `predict(type = "time")` on held-out documents.
+## Choosing `k` and other settings
+
+`tune_tot()` fits the model for every row of a grid of settings on the same
+split of the documents and scores each fit on the held-out part: perplexity
+(lower is better), UMass topic coherence (higher is better) and the error of
+the predicted timestamps (lower is better). `search_k()` does the same for
+`k` alone. With `n_folds` they cross-validate instead of using one split.
+
+```r
+set.seed(1)
+res <- search_k(x, year, k = c(5, 10, 15, 20), n_iter = 300, n_folds = 5)
+plot(res)
+
+grid <- expand.grid(k = 10, time_weight = c("inverse_length", "0.1", "0.3", "1"),
+                    stringsAsFactors = FALSE)
+res <- tune_tot(x, year, grid, n_iter = 300)
+```
+
+The scores rarely agree on one best setting: perplexity tends to keep
+improving with `k`, and a larger `time_weight` can lower the timestamp error
+while making topics less coherent. Narrow the grid down this way, then compare
+`terms()` and `plot()` for the remaining candidates.
 
 ## Implementation notes
 
@@ -132,7 +153,9 @@ it:
   represented; lower the bound with `min_shape` to allow them.
 
 The hyper-parameters `alpha` (default `50 / k`) and `beta` (default `0.1`) are
-fixed, as in the paper. The number of topics `k` must be chosen by the user.
+fixed, as in the paper, unless `optimize_hyper = TRUE`, which re-estimates an
+asymmetric `alpha` and `beta` during sampling (Gibbs-EM, as in MALLET). Choose
+`k` with `search_k()` or `tune_tot()`.
 
 ## Citation
 

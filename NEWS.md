@@ -6,6 +6,13 @@
   (default 10); check convergence with `plot(fit, type = "loglik")`.
 * `tot()` gains `min_shape`, the lower bound on the Beta shape parameters.
   Values below 1 allow U-shaped topic time profiles.
+* New `tune_tot()` compares settings of `tot()` (`k`, `time_weight`,
+  `alpha`, `beta`, `min_shape`) on held-out documents by perplexity, topic
+  coherence and timestamp prediction error, with a single split or
+  cross-validation (`n_folds`). `search_k()` is a shortcut for choosing `k`.
+* `tot()` gains `optimize_hyper` to estimate an asymmetric `alpha` and
+  `beta` from the data (Gibbs-EM with Minka's fixed-point updates), and
+  `alpha` may now be given per topic.
 * `terms()` gains `type = "frex"` and `type = "lift"` for ranking words.
 * New `top_docs()` lists the documents with the highest share of each topic.
 * New `tidy()` and `augment()` methods (generics, broom, tidytext) and an

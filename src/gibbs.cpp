@@ -67,35 +67,72 @@ static void update_psi(const IntegerMatrix& ndk, const NumericVector& time,
 static double log_lik(const IntegerMatrix& ndk, const IntegerMatrix& nkw,
                       const IntegerVector& nk, const IntegerVector& doc_ptr,
                       const NumericVector& time, const NumericVector& weight,
-                      const NumericMatrix& psi, double alpha, double beta) {
+                      const NumericMatrix& psi, const NumericVector& alpha,
+                      double beta) {
   const int K = ndk.nrow(), D = ndk.ncol(), V = nkw.ncol();
+  double a0 = 0, lga = 0;
+  for (int k = 0; k < K; ++k) { a0 += alpha[k]; lga += std::lgamma(alpha[k]); }
   double ll = K * (std::lgamma(V * beta) - V * std::lgamma(beta)) +
-              D * (std::lgamma(K * alpha) - K * std::lgamma(alpha));
+              D * (std::lgamma(a0) - lga);
   for (int k = 0; k < K; ++k) {
     for (int v = 0; v < V; ++v) ll += std::lgamma(nkw(k, v) + beta);
     ll -= std::lgamma(nk[k] + V * beta);
   }
   for (int d = 0; d < D; ++d) {
-    ll -= std::lgamma(doc_ptr[d + 1] - doc_ptr[d] + K * alpha);
+    ll -= std::lgamma(doc_ptr[d + 1] - doc_ptr[d] + a0);
     for (int k = 0; k < K; ++k) {
       const int c = ndk(k, d);
-      ll += std::lgamma(c + alpha);
+      ll += std::lgamma(c + alpha[k]);
       if (c > 0) ll += weight[d] * c * log_beta_pdf(time[d], psi(k, 0), psi(k, 1));
     }
   }
   return ll;
 }
 
+// Gibbs-EM step: Minka's fixed-point updates of an asymmetric alpha and a
+// symmetric beta given the current counts (as in MALLET).
+static void optimize_hyper(const IntegerMatrix& ndk, const IntegerMatrix& nkw,
+                           const IntegerVector& nk, const IntegerVector& doc_ptr,
+                           NumericVector& alpha, double& beta) {
+  const int K = ndk.nrow(), D = ndk.ncol(), V = nkw.ncol();
+  for (int rep = 0; rep < 20; ++rep) {
+    double a0 = 0;
+    for (int k = 0; k < K; ++k) a0 += alpha[k];
+    double den = 0;
+    for (int d = 0; d < D; ++d)
+      den += R::digamma(doc_ptr[d + 1] - doc_ptr[d] + a0) - R::digamma(a0);
+    for (int k = 0; k < K; ++k) {
+      double num = 0;
+      for (int d = 0; d < D; ++d)
+        num += R::digamma(ndk(k, d) + alpha[k]) - R::digamma(alpha[k]);
+      if (den > 0 && num > 0) alpha[k] = std::max(alpha[k] * num / den, 1e-6);
+    }
+  }
+  for (int rep = 0; rep < 20; ++rep) {
+    double num = 0, den = 0;
+    for (int k = 0; k < K; ++k) {
+      for (int v = 0; v < V; ++v)
+        if (nkw(k, v) > 0) num += R::digamma(nkw(k, v) + beta) - R::digamma(beta);
+      den += R::digamma(nk[k] + V * beta) - R::digamma(V * beta);
+    }
+    if (den > 0 && num > 0) beta = std::max(beta * num / (V * den), 1e-6);
+  }
+}
+
 // Estimates average the counts and Beta parameters over the sweeps after
 // burn_in, every thin-th sweep counted back from the last one (so the final
 // sweep is always included). burn_in = n_iter - 1 keeps only the last sample.
+// optimize_every > 0 re-estimates alpha and beta every that many sweeps; it
+// stops at burn_in so the averaged sweeps share one set of hyper-parameters.
 // [[Rcpp::export]]
 List tot_gibbs_cpp(IntegerVector words, IntegerVector doc_ptr,
                    NumericVector time, NumericVector weight, int K, int V,
-                   double alpha, double beta, int n_iter, int burn_in,
-                   int thin, int loglik_every, double min_shape, bool verbose) {
+                   NumericVector alpha_init, double beta, int n_iter,
+                   int burn_in, int thin, int loglik_every, double min_shape,
+                   int optimize_every, bool verbose) {
   const int D = time.size(), N = words.size();
-  const double Vbeta = V * beta;
+  NumericVector alpha = clone(alpha_init);
+  double Vbeta = V * beta;
   IntegerVector z(N), nk(K);
   IntegerMatrix ndk(K, D), nkw(K, V);
   NumericMatrix psi(K, 2);
@@ -124,7 +161,7 @@ List tot_gibbs_cpp(IntegerVector words, IntegerVector doc_ptr,
         ndk(k, d)--; nkw(k, w)--; nk[k]--;
         double s = 0;
         for (int j = 0; j < K; ++j) {
-          s += (ndk(j, d) + alpha) * (nkw(j, w) + beta) / (nk[j] + Vbeta) * tf[j];
+          s += (ndk(j, d) + alpha[j]) * (nkw(j, w) + beta) / (nk[j] + Vbeta) * tf[j];
           cum[j] = s;
         }
         k = draw(cum);
@@ -133,6 +170,11 @@ List tot_gibbs_cpp(IntegerVector words, IntegerVector doc_ptr,
     }
     update_psi(ndk, time, min_shape, psi);
     const int done = it + 1;
+    if (optimize_every > 0 && done % optimize_every == 0 &&
+        (done <= burn_in || burn_in == n_iter - 1) && done < n_iter) {
+      optimize_hyper(ndk, nkw, nk, doc_ptr, alpha, beta);
+      Vbeta = V * beta;
+    }
     if (loglik_every > 0 && (done % loglik_every == 0 || done == n_iter)) {
       ll_iter.push_back(done);
       ll_val.push_back(log_lik(ndk, nkw, nk, doc_ptr, time, weight, psi,
@@ -156,6 +198,7 @@ List tot_gibbs_cpp(IntegerVector words, IntegerVector doc_ptr,
   for (double& x : psi_s) x /= n_samples;
   return List::create(_["ndk"] = ndk_s, _["nkw"] = nkw_s, _["nk"] = nk_s,
                       _["psi"] = psi_s, _["n_samples"] = n_samples,
+                      _["alpha"] = alpha, _["beta"] = beta,
                       _["loglik_iter"] = wrap(ll_iter),
                       _["loglik"] = wrap(ll_val));
 }
@@ -166,7 +209,7 @@ List tot_gibbs_cpp(IntegerVector words, IntegerVector doc_ptr,
 IntegerMatrix tot_foldin_cpp(IntegerVector words, IntegerVector doc_ptr,
                              NumericVector time, NumericVector weight,
                              NumericMatrix phi, NumericMatrix psi,
-                             double alpha, int n_iter) {
+                             NumericVector alpha, int n_iter) {
   const int K = phi.nrow(), D = time.size(), N = words.size();
   IntegerVector z(N);
   IntegerMatrix ndk(K, D);
@@ -188,7 +231,7 @@ IntegerMatrix tot_foldin_cpp(IntegerVector words, IntegerVector doc_ptr,
         ndk(k, d)--;
         double s = 0;
         for (int j = 0; j < K; ++j) {
-          s += (ndk(j, d) + alpha) * phi(j, w) * tf[j];
+          s += (ndk(j, d) + alpha[j]) * phi(j, w) * tf[j];
           cum[j] = s;
         }
         k = draw(cum);

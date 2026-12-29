@@ -47,10 +47,11 @@ predict.tot <- function(object, newdata, type = c("topics", "time"),
   }
   ndk <- t(tot_foldin_cpp(tok$words, tok$doc_ptr, tu,
                           doc_weight(object$time_weight, tok$n), object$phi,
-                          object$psi, object$alpha, as.integer(n_iter)))
+                          object$psi, rep_len(object$alpha, object$k),
+                          as.integer(n_iter)))
 
   if (type == "topics") {
-    theta <- (ndk + object$alpha) / (tok$n + object$k * object$alpha)
+    theta <- doc_topic(ndk, object$alpha)
     dimnames(theta) <- list(dtm$docs, rownames(object$phi))
     return(theta)
   }
