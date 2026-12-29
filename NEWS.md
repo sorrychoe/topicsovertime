@@ -1,4 +1,4 @@
-# topicsovertime (development version)
+# topicsovertime 0.2.0
 
 * `tot()` gains `burn_in` and `thin` to average estimates over several Gibbs
   samples instead of using only the last one (the default is unchanged).

@@ -9,10 +9,8 @@
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
+0 errors | 0 warnings | 0 notes
 
-* This is a new release.
+## Reverse dependencies
 
-* Possibly misspelled words in DESCRIPTION: 'McCallum' is the surname of
-  an author of the implemented method (Wang and McCallum, 2006), and
-  'discretizing' is spelled correctly.
+There are currently no reverse dependencies.
