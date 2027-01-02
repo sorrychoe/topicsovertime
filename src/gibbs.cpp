@@ -242,3 +242,9 @@ IntegerMatrix tot_foldin_cpp(IntegerVector words, IntegerVector doc_ptr,
   }
   return ndk;
 }
+
+// Only allow native routines to be called through registered symbols.
+// [[Rcpp::init]]
+void force_symbols(DllInfo* dll) {
+  R_forceSymbols(dll, TRUE);
+}
