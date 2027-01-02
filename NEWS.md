@@ -19,6 +19,8 @@
   `autoplot()` method (ggplot2). Both packages are optional.
 * `citation("topicsovertime")` now cites Wang and McCallum (2006) as well as
   the package.
+* Native routines are now registered with `R_forceSymbols()`, as requested by
+  the CRAN checks on R-devel.
 
 # topicsovertime 0.1.0
 
